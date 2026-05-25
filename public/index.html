@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <!-- Адаптивный viewport для мобильных устройств (по ТЗ) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Пульт управления спутником</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Шапка с индикацией связи -->
+    <div class="app-header">
+        <h1>🛰️ Пульт наземного оператора</h1>
+        <div class="status-badge" id="connectionStatus">● Связь: проверка...</div>
+    </div>
+
+    <!-- Переключатель вкладок -->
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="status">📡 Состояние спутника</button>
+        <button class="tab-btn" data-tab="control">🎮 Управление и команды</button>
+    </div>
+
+    <!-- Вкладка "Состояние спутника" -->
+    <div id="tab-status" class="tab-content active">
+        <!-- Блок координат с цветовой индикацией отклонения -->
+        <div class="card">
+            <h2>Координаты спутника и отклонение</h2>
+            <div id="coordsBox" class="coords-box green">
+                <div class="coords-row">
+                    <span class="coord-label">X:</span>
+                    <span class="coord-value" id="coordX">0.00</span>
+                    <span class="coord-label">ΔX:</span>
+                    <span class="coord-value" id="deltaX">0.00</span>
+                </div>
+                <div class="coords-row">
+                    <span class="coord-label">Y:</span>
+                    <span class="coord-value" id="coordY">0.00</span>
+                    <span class="coord-label">ΔY:</span>
+                    <span class="coord-value" id="deltaY">0.00</span>
+                </div>
+                <div class="coords-row">
+                    <span class="coord-label">Z:</span>
+                    <span class="coord-value" id="coordZ">0.00</span>
+                    <span class="coord-label">ΔZ:</span>
+                    <span class="coord-value" id="deltaZ">0.00</span>
+                </div>
+                <div id="warningMsg" class="warning hidden">Требуется коррекция!</div>
+            </div>
+        </div>
+
+        <!-- Таблица процессов PM2 -->
+        <div class="card">
+            <h2>Список всех воркеров</h2>
+            <div class="table-responsive">
+                <table id="processesTable">
+                    <thead>
+                        <tr><th style="text-align: left;">Имя</th><th>Статус</th><th>Uptime</th><th>Рестарты</th><th>CPU</th><th>Память (MB)</th></tr>
+                    </thead>
+                    <tbody id="processesBody">
+                        <tr><td colspan="6">Загрузка...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Вкладка "Управление и команды" -->
+    <div id="tab-control" class="tab-content">
+        <!-- Отправка произвольных команд -->
+        <div class="card">
+            <h2>Отправка команд</h2>
+            <div class="command-line">
+                <select id="commandSelect">
+                    <option value="GET /api/coords">GET /api/coords – координаты</option>
+                    <option value="GET /api/healthcheck">GET /api/healthcheck – доступность командного модуля</option>
+                    <option value="GET /api/photos/list">GET /api/photos/list – доступные фото</option>
+                    <option value="GET /api/photos/get/0">GET /api/photos/get/id – скачать фото (замените id)</option>
+                    <option value="DELETE /api/photos/0">DELETE /api/photos/id – удалить фото (замените id)</option>
+                    <option value="GET /api/tasks/list">GET /api/tasks/list – очередь задач</option>
+                    <option value="PUT /api/tasks/photo">PUT /api/tasks/photo – добавить команду на снятие фото</option>
+                    <option value="GET /api/processes">GET /api/processes – список процессов с метриками</option>
+                    <option value="POST /api/crash-commander">POST /api/crash-commander – принудительный крах командного модуля</option>
+                    <option value="POST /api/crash-orientation">POST /api/crash-orientation – крах одного экземпляра orientation</option>
+                </select>
+                <input type="text" id="commandInput" placeholder="Или введите команду вручную" style="flex:2;">
+                <button id="sendCommandBtn">Отправить</button>
+            </div>
+            <pre id="commandResponse" class="response-area">Ответ появится здесь...</pre>
+        </div>
+
+        <!-- Управление фотосъёмкой -->
+        <div class="card">
+            <h2>Фотосъёмка и хранилище</h2>
+            <button id="takePhotoBtn">📷 Сделать фото</button>
+            <div class="info-row">
+                <span>Очередь задач:</span> <span id="tasksCount">0</span>
+                <span>Фото на борту:</span> <span id="photosCount">0 / 5</span>
+            </div>
+            <div id="tasksList" class="tasks-list">Нет задач в очереди</div>
+            <div id="photosList" class="photos-grid">Нет фото</div>
+        </div>
+
+        <!-- Управление PM2 процессами + просмотр логов -->
+        <div class="card">
+            <h2>Управление процессами</h2>
+            <div class="process-controls">
+                <select id="processSelect"></select>
+                <button id="restartProcessBtn">Restart</button>
+                <button id="reloadProcessBtn">Reload</button>
+                <button id="stopProcessBtn">Stop</button>
+                <button id="getLogsBtn">📄 Получить логи</button>
+            </div>
+            <pre id="actionResponse" class="response-area" style="margin-top: 12px;">Действия с процессами будут отображаться здесь...</pre>
+
+            <!-- Два блока: STDOUT и STDERR -->
+            <div style="display: flex; gap: 16px; margin-top: 12px;">
+                <div style="flex: 1;">
+                    <h4 style="margin:0 0 8px 0; color:#2ecc71;">STDOUT (OUT)</h4>
+                    <pre id="logsOut" class="response-area" style="height: 300px; overflow: auto;">Логи OUT появятся после нажатия "Получить логи"</pre>
+                </div>
+                <div style="flex: 1;">
+                    <h4 style="margin:0 0 8px 0; color:#e74c3c;">STDERR (ERR)</h4>
+                    <pre id="logsErr" class="response-area" style="height: 300px; overflow: auto;">Логи ERR появятся после нажатия "Получить логи"</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для просмотра фото -->
+    <div id="modal" class="modal">
+        <span class="close">&times;</span>
+        <img class="modal-content" id="modalImg">
+        <div id="modalCaption"></div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
